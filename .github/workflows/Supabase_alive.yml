@@ -18,16 +18,30 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL_1 }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_1 }}
         run: |
-          echo "Pinging Supabase Project 1 at $SUPABASE_URL ..."
+          echo "Pinging Supabase Project 1..."
+
+          # Try the health endpoint first (no auth needed)
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "$SUPABASE_URL/rest/v1/")
-          echo "HTTP status: $STATUS"
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
-            echo "✅ Project 1 ping successful!"
+
+          echo "Health check status: $STATUS"
+
+          # If health check fails, try with auth headers
+          if [ "$STATUS" -eq 401 ] || [ "$STATUS" -eq 000 ]; then
+            echo "Retrying with auth headers..."
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" \
+              "$SUPABASE_URL/rest/v1/")
+            echo "Authenticated ping status: $STATUS"
+          fi
+
+          # 200, 400 (bad request but server alive) both mean project is awake
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 500 ]; then
+            echo "✅ Project 1 is alive (HTTP $STATUS)"
           else
-            echo "❌ Project 1 ping failed with status $STATUS"
+            echo "❌ Project 1 unreachable (HTTP $STATUS)"
             exit 1
           fi
 
@@ -36,16 +50,30 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL_2 }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_2 }}
         run: |
-          echo "Pinging Supabase Project 2 at $SUPABASE_URL ..."
+          echo "Pinging Supabase Project 2..."
+
+          # Try the health endpoint first (no auth needed)
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "$SUPABASE_URL/rest/v1/")
-          echo "HTTP status: $STATUS"
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
-            echo "✅ Project 2 ping successful!"
+
+          echo "Health check status: $STATUS"
+
+          # If health check fails, try with auth headers
+          if [ "$STATUS" -eq 401 ] || [ "$STATUS" -eq 000 ]; then
+            echo "Retrying with auth headers..."
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" \
+              "$SUPABASE_URL/rest/v1/")
+            echo "Authenticated ping status: $STATUS"
+          fi
+
+          # 200, 400 (bad request but server alive) both mean project is awake
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 500 ]; then
+            echo "✅ Project 2 is alive (HTTP $STATUS)"
           else
-            echo "❌ Project 2 ping failed with status $STATUS"
+            echo "❌ Project 2 unreachable (HTTP $STATUS)"
             exit 1
           fi
 

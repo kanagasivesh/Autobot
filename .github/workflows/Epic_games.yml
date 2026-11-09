@@ -37,10 +37,10 @@ jobs:
 
           echo "Free games found:"
           echo "$GAMES"
-          echo "games=$GAMES" >> $GITHUB_OUTPUT
-          # Store for next step (escape newlines)
-          GAMES_ESCAPED=$(echo "$GAMES" | tr '\n' '|')
-          echo "games_escaped=$GAMES_ESCAPED" >> $GITHUB_OUTPUT
+          # Store for next step using multiline EOF format
+          echo "games<<EOF" >> $GITHUB_OUTPUT
+          echo "$GAMES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
 
       - name: Send Telegram notification
         env:

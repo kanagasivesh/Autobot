@@ -13,25 +13,43 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Ping Supabase to keep project alive
+      - name: Ping Supabase Project 1
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL_1 }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_1 }}
         run: |
-          echo "Pinging Supabase at $SUPABASE_URL ..."
+          echo "Pinging Supabase Project 1 at $SUPABASE_URL ..."
           STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "$SUPABASE_URL/rest/v1/")
           echo "HTTP status: $STATUS"
           if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
-            echo "✅ Supabase ping successful!"
+            echo "✅ Project 1 ping successful!"
           else
-            echo "❌ Ping failed with status $STATUS"
+            echo "❌ Project 1 ping failed with status $STATUS"
             exit 1
           fi
 
-      - name: Send Telegram notification (optional)
+      - name: Ping Supabase Project 2
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL_2 }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_2 }}
+        run: |
+          echo "Pinging Supabase Project 2 at $SUPABASE_URL ..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/")
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "✅ Project 2 ping successful!"
+          else
+            echo "❌ Project 2 ping failed with status $STATUS"
+            exit 1
+          fi
+
+      - name: Send Telegram notification
         if: success()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -40,7 +58,7 @@ jobs:
           if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
               -d chat_id="$TELEGRAM_CHAT_ID" \
-              -d text="✅ *Supabase Keep-Alive*: Ping successful! Your DB is active." \
+              -d text="✅ *Supabase Keep-Alive*: Both projects pinged successfully! Your DBs are active." \
               -d parse_mode="Markdown"
             echo "Telegram notification sent."
           else

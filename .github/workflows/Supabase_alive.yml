@@ -1,0 +1,48 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 5 days at 08:00 UTC
+    # GitHub Actions doesn't support "every N days" directly,
+    # so we run daily and skip inside the script if < 5 days passed.
+    - cron: "0 8 */5 * *"   # every 5th day of the month at 08:00 UTC
+  workflow_dispatch:         # allows manual trigger from GitHub UI
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Supabase to keep project alive
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          echo "Pinging Supabase at $SUPABASE_URL ..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/")
+          echo "HTTP status: $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "✅ Supabase ping successful!"
+          else
+            echo "❌ Ping failed with status $STATUS"
+            exit 1
+          fi
+
+      - name: Send Telegram notification (optional)
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
+              -d chat_id="$TELEGRAM_CHAT_ID" \
+              -d text="✅ *Supabase Keep-Alive*: Ping successful! Your DB is active." \
+              -d parse_mode="Markdown"
+            echo "Telegram notification sent."
+          else
+            echo "No Telegram token set — skipping notification."
+          fi

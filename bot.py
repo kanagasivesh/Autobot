@@ -3,6 +3,7 @@ import logging
 import os
 from typing import Any
 
+import psycopg2
 import requests
 from telegram import BotCommand, Update
 from telegram.ext import (
@@ -26,10 +27,11 @@ WEBHOOK_PATH = os.getenv("WEBHOOK_PATH", "telegram-webhook")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 PORT = int(os.getenv("PORT", "10000"))
 TIMEOUT = 20
+SUPABASE_DASHBOARD_URL = "https://supabase.com/dashboard/org/tdxqtxnlrfnafqdyugjq"
 
-SUPABASE_PROJECTS = [
-    ("Project 1", os.getenv("SUPABASE_URL_1", ""), os.getenv("SUPABASE_ANON_KEY_1", "")),
-    ("Project 2", os.getenv("SUPABASE_URL_2", ""), os.getenv("SUPABASE_ANON_KEY_2", "")),
+SUPABASE_DATABASES = [
+    ("Project 1", os.getenv("SUPABASE_DB_URL_1", "")),
+    ("Project 2", os.getenv("SUPABASE_DB_URL_2", "")),
 ]
 
 LEETCODE_QUERY = """
@@ -90,38 +92,46 @@ async def fetch_epic_games() -> str:
     listing = "\n".join(f"• {name}" for name in games)
     return f"🎮 Epic Games — Free Games\n\n{listing}\n\n👉 Claim: https://store.epicgames.com/en-US/free-games"
 
+def check_supabase_database(db_url: str) -> bool:
+    if not db_url:
+        return False
+    connection = None
+    try:
+        connection = psycopg2.connect(db_url, connect_timeout=15)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1;")
+            return cursor.fetchone() == (1,)
+    except Exception as exc:
+        # Do not log connection strings or exception messages (they may contain host/user details).
+        logger.warning("Supabase database ping failed (%s)", type(exc).__name__)
+        return False
+    finally:
+        if connection is not None:
+            connection.close()
+
 async def ping_supabase() -> str:
-    results = []
-    for name, base_url, api_key in SUPABASE_PROJECTS:
-        if not base_url or not api_key:
-            results.append(f"⚠️ {name}: missing URL or publishable key in Render environment.")
-            continue
-        url = base_url.rstrip("/") + "/auth/v1/health"
-        try:
-            response = await asyncio.to_thread(
-                http_get,
-                url,
-                headers={
-                    "apikey": api_key,
-                    "Authorization": f"Bearer {api_key}",
-                    "Accept": "application/json",
-                },
-            )
-            if response.status_code < 500:
-                results.append(f"✅ {name}: reachable (HTTP {response.status_code})")
-            else:
-                results.append(f"❌ {name}: server error (HTTP {response.status_code})")
-        except requests.RequestException as exc:
-            logger.warning("%s ping failed: %s", name, type(exc).__name__)
-            results.append(f"❌ {name}: request failed ({type(exc).__name__})")
-    return "🗄️ Supabase Keep-Alive Check\n\n" + "\n".join(results)
+    checks = await asyncio.gather(*[
+        asyncio.to_thread(check_supabase_database, db_url)
+        for _, db_url in SUPABASE_DATABASES
+    ])
+    results = [
+        f"{'✅' if ok else '❌'} {name}: {'HE IS ALIVE' if ok else 'GAME OVER'}"
+        for (name, _), ok in zip(SUPABASE_DATABASES, checks)
+    ]
+    if all(checks):
+        return "HE IS ALIVE 🟢\n" + "\n".join(results)
+    return (
+        "GAME OVER 🔴\n"
+        + "\n".join(results)
+        + f'\n<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>'
+    )
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "👋 Nooteefy is online!\n\n"
         "/leetcode — Today's LeetCode challenge\n"
         "/epic — Current Epic free games\n"
-        "/supabase — Ping both Supabase projects\n"
+        "/supabase — Check both Supabase databases\n"
         "/all — Run all three checks together\n"
         "/help — Show commands"
     )
@@ -143,12 +153,20 @@ async def epic(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await message.edit_text("⚠️ Could not fetch Epic Games offers. Please try again shortly.")
 
 async def supabase(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    message = await update.effective_message.reply_text("Pinging both Supabase projects…")
+    message = await update.effective_message.reply_text("Checking both Supabase databases…")
     try:
-        await message.edit_text(await ping_supabase())
+        await message.edit_text(
+            await ping_supabase(),
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
     except Exception:
         logger.exception("Supabase command failed")
-        await message.edit_text("⚠️ Supabase check could not be completed.")
+        await message.edit_text(
+            f'GAME OVER 🔴\n<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>',
+            parse_mode="HTML",
+            disable_web_page_preview=True,
+        )
 
 async def all_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = await update.effective_message.reply_text("🔄 Running all three checks…")
@@ -156,14 +174,14 @@ async def all_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     async def safe_check(name: str, check, failure_text: str) -> str:
         try:
             return await check
-        except Exception as exc:
+        except Exception:
             logger.exception("%s check failed in /all", name)
             return failure_text
 
     leetcode_result, epic_result, supabase_result = await asyncio.gather(
         safe_check("LeetCode", fetch_leetcode(), "📚 LeetCode: ⚠️ Could not fetch today's challenge."),
         safe_check("Epic Games", fetch_epic_games(), "🎮 Epic Games: ⚠️ Could not fetch free-game offers."),
-        safe_check("Supabase", ping_supabase(), "🗄️ Supabase: ⚠️ Checks could not be completed."),
+        safe_check("Supabase", ping_supabase(), "🗄️ GAME OVER 🔴"),
     )
 
     report = (
@@ -172,16 +190,15 @@ async def all_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         f"{epic_result}\n\n"
         f"{supabase_result}"
     )
-    await message.edit_text(report, disable_web_page_preview=True)
-
+    await message.edit_text(report, parse_mode="HTML", disable_web_page_preview=True)
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "🤖 Nooteefy commands\n\n"
-        "/start — Start the bot\n"
+        "/start — Start Nooteefy\n"
         "/leetcode — Today's LeetCode challenge\n"
         "/epic — Current Epic free games + claim link\n"
-        "/supabase — Ping both configured Supabase projects\n"
+        "/supabase — Check both Supabase databases\n"
         "/all — Run LeetCode, Epic Games and Supabase checks\n"
         "/help — Show this help"
     )
@@ -191,7 +208,7 @@ async def post_init(application: Application) -> None:
         BotCommand("start", "Start Nooteefy"),
         BotCommand("leetcode", "Get today's LeetCode challenge"),
         BotCommand("epic", "Check Epic Games free games"),
-        BotCommand("supabase", "Ping both Supabase projects"),
+        BotCommand("supabase", "Check both Supabase databases"),
         BotCommand("all", "Run all three checks together"),
         BotCommand("help", "Show all commands"),
     ])

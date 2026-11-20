@@ -122,6 +122,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "/leetcode — Today's LeetCode challenge\n"
         "/epic — Current Epic free games\n"
         "/supabase — Ping both Supabase projects\n"
+        "/all — Run all three checks together\n"
         "/help — Show commands"
     )
 
@@ -149,6 +150,31 @@ async def supabase(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         logger.exception("Supabase command failed")
         await message.edit_text("⚠️ Supabase check could not be completed.")
 
+async def all_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = await update.effective_message.reply_text("🔄 Running all three checks…")
+
+    async def safe_check(name: str, check, failure_text: str) -> str:
+        try:
+            return await check
+        except Exception as exc:
+            logger.exception("%s check failed in /all", name)
+            return failure_text
+
+    leetcode_result, epic_result, supabase_result = await asyncio.gather(
+        safe_check("LeetCode", fetch_leetcode(), "📚 LeetCode: ⚠️ Could not fetch today's challenge."),
+        safe_check("Epic Games", fetch_epic_games(), "🎮 Epic Games: ⚠️ Could not fetch free-game offers."),
+        safe_check("Supabase", ping_supabase(), "🗄️ Supabase: ⚠️ Checks could not be completed."),
+    )
+
+    report = (
+        "📊 Nooteefy — Complete Report\n\n"
+        f"{leetcode_result}\n\n"
+        f"{epic_result}\n\n"
+        f"{supabase_result}"
+    )
+    await message.edit_text(report, disable_web_page_preview=True)
+
+
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "🤖 Nooteefy commands\n\n"
@@ -156,6 +182,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         "/leetcode — Today's LeetCode challenge\n"
         "/epic — Current Epic free games + claim link\n"
         "/supabase — Ping both configured Supabase projects\n"
+        "/all — Run LeetCode, Epic Games and Supabase checks\n"
         "/help — Show this help"
     )
 
@@ -165,6 +192,7 @@ async def post_init(application: Application) -> None:
         BotCommand("leetcode", "Get today's LeetCode challenge"),
         BotCommand("epic", "Check Epic Games free games"),
         BotCommand("supabase", "Ping both Supabase projects"),
+        BotCommand("all", "Run all three checks together"),
         BotCommand("help", "Show all commands"),
     ])
 
@@ -189,6 +217,7 @@ def main() -> None:
     application.add_handler(CommandHandler("leetcode", leetcode))
     application.add_handler(CommandHandler("epic", epic))
     application.add_handler(CommandHandler("supabase", supabase))
+    application.add_handler(CommandHandler("all", all_command))
     application.add_handler(CommandHandler("help", help_command))
 
     application.run_webhook(

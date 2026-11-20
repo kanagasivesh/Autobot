@@ -16,6 +16,9 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     level=os.getenv("LOG_LEVEL", "INFO"),
 )
+# HTTP client URLs include the Telegram bot token; never log them.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger("nooteefybot")
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
@@ -172,7 +175,16 @@ def main() -> None:
     if not WEBHOOK_PATH or "/" in WEBHOOK_PATH:
         raise RuntimeError("WEBHOOK_PATH must be a single URL path segment.")
 
-    application = ApplicationBuilder().token(BOT_TOKEN).post_init(post_init).build()
+    application = (
+        ApplicationBuilder()
+        .token(BOT_TOKEN)
+        .connect_timeout(30)
+        .read_timeout(60)
+        .write_timeout(30)
+        .pool_timeout(30)
+        .post_init(post_init)
+        .build()
+    )
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("leetcode", leetcode))
     application.add_handler(CommandHandler("epic", epic))

@@ -96,10 +96,11 @@ jobs:
           if [ "$OVERALL" = "HE IS ALIVE" ]; then
             MESSAGE=$(printf 'HE IS ALIVE 🟢\nProject 1: %s\nProject 2: %s\nDaily read-only database ping completed.' "$PROJECT1" "$PROJECT2")
           else
-            MESSAGE=$(printf 'GAME OVER 🔴\nProject 1: %s\nProject 2: %s\nOpen Supabase Dashboard: https://supabase.com/dashboard/org/tdxqtxnlrfnafqdyugjq' "${PROJECT1:-NOT CHECKED}" "${PROJECT2:-NOT CHECKED}")
+            MESSAGE=$(printf 'GAME OVER 🔴\nProject 1: %s\nProject 2: %s\n<a href="https://supabase.com/dashboard/org/tdxqtxnlrfnafqdyugjq">OPEN SUPABASE DASHBOARD</a>' "${PROJECT1:-NOT CHECKED}" "${PROJECT2:-NOT CHECKED}")
           fi
 
           curl --fail --silent --show-error --max-time 20 \
             -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "parse_mode=HTML" \
             --data-urlencode "text=$MESSAGE"

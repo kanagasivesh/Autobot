@@ -59,8 +59,8 @@ async def fetch_leetcode() -> str:
         raise RuntimeError("LeetCode did not return today's challenge.")
     question = challenge["question"]
     return (
-        f"📚 LeetCode Daily Challenge\\n\\n"
-        f"{question['title']} — {question['difficulty']}\\n"
+        f"📚 LeetCode Daily Challenge\n\n"
+        f"{question['title']} — {question['difficulty']}\n"
         f"👉 https://leetcode.com{challenge['link']}"
     )
 
@@ -83,9 +83,9 @@ async def fetch_epic_games() -> str:
                     if title not in games:
                         games.append(title)
     if not games:
-        return "🎮 No free Epic Games offer is listed right now.\\n👉 https://store.epicgames.com/en-US/free-games"
-    listing = "\\n".join(f"• {name}" for name in games)
-    return f"🎮 Epic Games — Free Games\\n\\n{listing}\\n\\n👉 Claim: https://store.epicgames.com/en-US/free-games"
+        return "🎮 No free Epic Games offer is listed right now.\n👉 https://store.epicgames.com/en-US/free-games"
+    listing = "\n".join(f"• {name}" for name in games)
+    return f"🎮 Epic Games — Free Games\n\n{listing}\n\n👉 Claim: https://store.epicgames.com/en-US/free-games"
 
 async def ping_supabase() -> str:
     results = []
@@ -111,14 +111,14 @@ async def ping_supabase() -> str:
         except requests.RequestException as exc:
             logger.warning("%s ping failed: %s", name, type(exc).__name__)
             results.append(f"❌ {name}: request failed ({type(exc).__name__})")
-    return "🗄️ Supabase Keep-Alive Check\\n\\n" + "\\n".join(results)
+    return "🗄️ Supabase Keep-Alive Check\n\n" + "\n".join(results)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "👋 Nooteefy is online!\\n\\n"
-        "/leetcode — Today's LeetCode challenge\\n"
-        "/epic — Current Epic free games\\n"
-        "/supabase — Ping both Supabase projects\\n"
+        "👋 Nooteefy is online!\n\n"
+        "/leetcode — Today's LeetCode challenge\n"
+        "/epic — Current Epic free games\n"
+        "/supabase — Ping both Supabase projects\n"
         "/help — Show commands"
     )
 
@@ -148,11 +148,11 @@ async def supabase(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "🤖 Nooteefy commands\\n\\n"
-        "/start — Start the bot\\n"
-        "/leetcode — Today's LeetCode challenge\\n"
-        "/epic — Current Epic free games + claim link\\n"
-        "/supabase — Ping both configured Supabase projects\\n"
+        "🤖 Nooteefy commands\n\n"
+        "/start — Start the bot\n"
+        "/leetcode — Today's LeetCode challenge\n"
+        "/epic — Current Epic free games + claim link\n"
+        "/supabase — Ping both configured Supabase projects\n"
         "/help — Show this help"
     )
 

@@ -2,93 +2,100 @@ name: Supabase Keep-Alive
 
 on:
   schedule:
-    # Runs every 5 days at 08:00 UTC
-    # GitHub Actions doesn't support "every N days" directly,
-    # so we run daily and skip inside the script if < 5 days passed.
-    - cron: "0 8 */5 * *"   # every 5th day of the month at 08:00 UTC
-  workflow_dispatch:         # allows manual trigger from GitHub UI
+    # Daily at 08:00 UTC (13:30 IST)
+    - cron: "0 8 * * *"
+  workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Ping Supabase Project 1
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL_1 }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_1 }}
+      - name: Install PostgreSQL client
         run: |
-          echo "Pinging Supabase Project 1..."
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
 
-          # Try the health endpoint first (no auth needed)
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/")
-
-          echo "Health check status: $STATUS"
-
-          # If health check fails, try with auth headers
-          if [ "$STATUS" -eq 401 ] || [ "$STATUS" -eq 000 ]; then
-            echo "Retrying with auth headers..."
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-              -H "apikey: $SUPABASE_ANON_KEY" \
-              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-              -H "Content-Type: application/json" \
-              "$SUPABASE_URL/rest/v1/")
-            echo "Authenticated ping status: $STATUS"
-          fi
-
-          # 200, 400 (bad request but server alive) both mean project is awake
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 500 ]; then
-            echo "✅ Project 1 is alive (HTTP $STATUS)"
-          else
-            echo "❌ Project 1 unreachable (HTTP $STATUS)"
-            exit 1
-          fi
-
-      - name: Ping Supabase Project 2
+      - name: Run read-only database ping on both projects
+        id: dbcheck
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL_2 }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_2 }}
+          SUPABASE_DB_URL_1: ${{ secrets.SUPABASE_DB_URL_1 }}
+          SUPABASE_DB_URL_2: ${{ secrets.SUPABASE_DB_URL_2 }}
+        shell: bash
         run: |
-          echo "Pinging Supabase Project 2..."
+          check_database() {
+            local label="$1"
+            local db_url="$2"
 
-          # Try the health endpoint first (no auth needed)
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            "$SUPABASE_URL/rest/v1/")
+            if [ -z "$db_url" ]; then
+              echo "$label: MISSING DATABASE SECRET"
+              return 1
+            fi
 
-          echo "Health check status: $STATUS"
+            # SELECT 1 executes in PostgreSQL without reading or changing app data.
+            local result
+            if result=$(psql "$db_url" -X -v ON_ERROR_STOP=1 -Atqc 'SELECT 1;' 2>/dev/null) && [ "$result" = "1" ]; then
+              echo "$label: HE IS ALIVE"
+              return 0
+            else
+              echo "$label: GAME OVER"
+              return 1
+            fi
+          }
 
-          # If health check fails, try with auth headers
-          if [ "$STATUS" -eq 401 ] || [ "$STATUS" -eq 000 ]; then
-            echo "Retrying with auth headers..."
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-              -H "apikey: $SUPABASE_ANON_KEY" \
-              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
-              -H "Content-Type: application/json" \
-              "$SUPABASE_URL/rest/v1/")
-            echo "Authenticated ping status: $STATUS"
+          project1="GAME OVER"
+          project2="GAME OVER"
+          overall="GAME OVER"
+
+          if check_database "Project 1" "$SUPABASE_DB_URL_1"; then
+            project1="HE IS ALIVE"
           fi
 
-          # 200, 400 (bad request but server alive) both mean project is awake
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 500 ]; then
-            echo "✅ Project 2 is alive (HTTP $STATUS)"
-          else
-            echo "❌ Project 2 unreachable (HTTP $STATUS)"
-            exit 1
+          if check_database "Project 2" "$SUPABASE_DB_URL_2"; then
+            project2="HE IS ALIVE"
           fi
 
-      - name: Send Telegram notification
-        if: success()
+          if [ "$project1" = "HE IS ALIVE" ] && [ "$project2" = "HE IS ALIVE" ]; then
+            overall="HE IS ALIVE"
+          fi
+
+          {
+            echo "project1=$project1"
+            echo "project2=$project2"
+            echo "overall=$overall"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Supabase database ping"
+            echo "- Project 1: $project1"
+            echo "- Project 2: $project2"
+            echo "- Overall: $overall"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          [ "$overall" = "HE IS ALIVE" ]
+
+      - name: Send final Telegram notification
+        if: always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PROJECT1: ${{ steps.dbcheck.outputs.project1 }}
+          PROJECT2: ${{ steps.dbcheck.outputs.project2 }}
+          OVERALL: ${{ steps.dbcheck.outputs.overall }}
+        shell: bash
         run: |
-          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
-            curl -s -X POST "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage" \
-              -d chat_id="$TELEGRAM_CHAT_ID" \
-              -d text="✅ *Supabase Keep-Alive*: Both projects pinged successfully! Your DBs are active." \
-              -d parse_mode="Markdown"
-            echo "Telegram notification sent."
-          else
-            echo "No Telegram token set — skipping notification."
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram credentials are missing."
+            exit 1
           fi
+
+          if [ "$OVERALL" = "HE IS ALIVE" ]; then
+            MESSAGE="HE IS ALIVE 🟢%0AProject 1: $PROJECT1%0AProject 2: $PROJECT2%0ADaily read-only database ping completed."
+          else
+            MESSAGE="GAME OVER 🔴%0AProject 1: ${PROJECT1:-NOT CHECKED}%0AProject 2: ${PROJECT2:-NOT CHECKED}%0ACheck the GitHub Actions run for details."
+          fi
+
+          curl --fail --silent --show-error --max-time 20 \
+            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=$MESSAGE"

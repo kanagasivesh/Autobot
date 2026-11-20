@@ -96,7 +96,7 @@ async def ping_supabase() -> str:
         if not base_url or not api_key:
             results.append(f"⚠️ {name}: missing URL or publishable key in Render environment.")
             continue
-        url = base_url.rstrip("/") + "/rest/v1/"
+        url = base_url.rstrip("/") + "/auth/v1/health"
         try:
             response = await asyncio.to_thread(
                 http_get,

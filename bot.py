@@ -114,17 +114,7 @@ async def ping_supabase() -> str:
         asyncio.to_thread(check_supabase_database, db_url)
         for _, db_url in SUPABASE_DATABASES
     ])
-    results = [
-        f"{'✅' if ok else '❌'} {name}: {'HE IS ALIVE' if ok else 'GAME OVER'}"
-        for (name, _), ok in zip(SUPABASE_DATABASES, checks)
-    ]
-    if all(checks):
-        return "HE IS ALIVE 🟢\n" + "\n".join(results)
-    return (
-        "GAME OVER 🔴\n"
-        + "\n".join(results)
-        + f'\n<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>'
-    )
+    return f'<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>'
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
@@ -153,17 +143,16 @@ async def epic(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await message.edit_text("⚠️ Could not fetch Epic Games offers. Please try again shortly.")
 
 async def supabase(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    message = await update.effective_message.reply_text("Checking both Supabase databases…")
     try:
-        await message.edit_text(
+        await update.effective_message.reply_text(
             await ping_supabase(),
             parse_mode="HTML",
             disable_web_page_preview=True,
         )
     except Exception:
         logger.exception("Supabase command failed")
-        await message.edit_text(
-            f'GAME OVER 🔴\n<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>',
+        await update.effective_message.reply_text(
+            f'<a href="{SUPABASE_DASHBOARD_URL}">OPEN SUPABASE DASHBOARD</a>',
             parse_mode="HTML",
             disable_web_page_preview=True,
         )

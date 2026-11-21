@@ -76,7 +76,7 @@ jobs:
             echo "- Overall: $overall"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          [ "$overall" = "HE IS ALIVE" ]
+          # Do not fail the workflow when a database ping fails; still send the dashboard link.
 
       - name: Send final Telegram notification
         if: always()

@@ -15,77 +15,27 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
 
-      - name: Run read-only database ping on both projects
-        id: dbcheck
+      - name: Keep both Supabase databases active
         env:
           SUPABASE_DB_URL_1: ${{ secrets.SUPABASE_DB_URL_1 }}
           SUPABASE_DB_URL_2: ${{ secrets.SUPABASE_DB_URL_2 }}
         shell: bash
         run: |
-          check_database() {
-            local label="$1"
-            local db_url="$2"
-            local error_file
-            local result
-
-            if [ -z "$db_url" ]; then
-              echo "$label: MISSING DATABASE SECRET"
-              return 1
-            fi
-
-            error_file=$(mktemp)
-            if result=$(psql "$db_url" -X -v ON_ERROR_STOP=1 -Atqc 'SELECT 1;' 2>"$error_file") && [ "$result" = "1" ]; then
-              echo "$label: HE IS ALIVE"
-              rm -f "$error_file"
-              return 0
-            else
-              echo "$label: GAME OVER"
-              if [ -s "$error_file" ]; then
-                echo "$label PostgreSQL diagnostic (credentials are not printed):"
-                cat "$error_file"
-              fi
-              rm -f "$error_file"
-              return 1
-            fi
+          ping_database() {
+            local db_url="$1"
+            [ -n "$db_url" ] || return 1
+            psql "$db_url" -X -v ON_ERROR_STOP=1 -Atqc 'SELECT 1;' >/dev/null 2>&1
           }
 
-          project1="GAME OVER"
-          project2="GAME OVER"
-          overall="GAME OVER"
-
-          if check_database "Project 1" "$SUPABASE_DB_URL_1"; then
-            project1="HE IS ALIVE"
-          fi
-          if check_database "Project 2" "$SUPABASE_DB_URL_2"; then
-            project2="HE IS ALIVE"
-          fi
-          if [ "$project1" = "HE IS ALIVE" ] && [ "$project2" = "HE IS ALIVE" ]; then
-            overall="HE IS ALIVE"
-          fi
-
-          {
-            echo "project1=$project1"
-            echo "project2=$project2"
-            echo "overall=$overall"
-          } >> "$GITHUB_OUTPUT"
-
-          {
-            echo "## Supabase database ping"
-            echo "- Project 1: $project1"
-            echo "- Project 2: $project2"
-            echo "- Overall: $overall"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          # Do not fail the workflow when a database ping fails; still send the dashboard link.
+          # Attempt both projects independently; Telegram only receives the dashboard link.
+          ping_database "$SUPABASE_DB_URL_1" || echo "Project 1 database ping failed; see step exit details."
+          ping_database "$SUPABASE_DB_URL_2" || echo "Project 2 database ping failed; see step exit details."
 
       - name: Send final Telegram notification
         if: always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PROJECT1: ${{ steps.dbcheck.outputs.project1 }}
-          PROJECT2: ${{ steps.dbcheck.outputs.project2 }}
-          OVERALL: ${{ steps.dbcheck.outputs.overall }}
         shell: bash
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then

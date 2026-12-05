@@ -85,10 +85,10 @@ python bot.py
 
 ## 🌟 Why This Approach?
 
-- ✅ **Zero cost** — GitHub Actions free tier is more than enough
-- ✅ **Zero maintenance** — no server to manage
-- ✅ **Extensible** — add any new workflow in minutes
-- ✅ **Reliable** — GitHub's infrastructure handles uptime
+-      **Zero cost** — GitHub Actions free tier is more than enough
+-      **Zero maintenance** — no server to manage
+-      **Extensible** — add any new workflow in minutes
+-      **Reliable** — GitHub's infrastructure handles uptime
 
 ---
 

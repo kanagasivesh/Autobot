@@ -1,63 +1,97 @@
-# Autobot
-Personal assist
-# ☁️ Cloud Automation Bot
+# 🤖 Autobot — Cloud Automation Bot
 
-Runs entirely in the cloud via **GitHub Actions**. No laptop needed, and **free forever**.
+> Runs entirely on **GitHub Actions** · Zero infrastructure cost · No server needed
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)](https://python.org)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat&logo=github-actions&logoColor=white)](https://github.com/features/actions)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=flat&logo=telegram&logoColor=white)](https://telegram.org)
+[![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat&logo=supabase&logoColor=white)](https://supabase.com)
 
 ---
 
-## 📁 Workflows
+## 💡 What It Does
 
-| File | Task | Schedule |
+A personal automation bot that handles repetitive tasks on a schedule —
+completely free, running in the cloud 24/7 via GitHub Actions.
+
+---
+
+## ⚙️ Automated Workflows
+
+| Workflow | What It Does | Schedule |
 |---|---|---|
-| `supabase-keepalive.yml` | Pings Supabase to keep DB active | Every 5 days |
-| `epic-games.yml` | Fetches free games + notifies you | Every 5 days |
-| `leetcode-daily.yml` | Sends today's challenge to you | Daily at 9:30 AM IST |
+| `leetcode-daily.yml` | Sends today's LeetCode challenge to Telegram | Daily 9:30 AM IST |
+| `epic-games.yml` | Fetches free Epic Games + sends claim link | Every 5 days |
+| `supabase-keepalive.yml` | Pings Supabase to prevent DB hibernation | Every 5 days |
 
 ---
 
-## 🚀 Usage
+## 🏗️ Architecture
 
-1. Go to your repository → **Actions** tab.
-2. Select any workflow from the left sidebar.
-3. Click the **Run workflow** dropdown and hit the button to trigger a manual run.
+```
+Autobot/
+├── .github/
+│   └── workflows/
+│       ├── leetcode-daily.yml    # LeetCode cron job
+│       ├── epic-games.yml        # Epic Games scraper
+│       └── supabase-keepalive.yml # DB ping
+├── bot.py                         # Telegram interactive bot (Render)
+├── requirements.txt
+└── README.md
+```
+
+**Two modes:**
+- **Scheduled** — GitHub Actions cron jobs (free, always-on)
+- **Interactive** — Telegram bot hosted on Render (command-based)
 
 ---
 
-## ✅ Notifications
+## 🤖 Telegram Commands
 
-**LeetCode (Daily):**
-> 📚 **LeetCode Daily Challenge**
-> 🟡 Two Sum (Medium)
-> 👉 https://leetcode.com/problems/...
+| Command | Action |
+|---|---|
+| `/leetcode` | Today's LeetCode challenge |
+| `/epic` | Free Epic Games + claim link |
+| `/supabase` | Ping Supabase DB endpoints |
+| `/all` | Run all commands at once |
+| `/help` | Show command list |
 
-**Epic Games (Every 5 days):**
-> 🎮 **Epic Games Free Games Alert!**
-> Free games available now: Game Title
-> 👉 Claim at: https://store.epicgames.com/...
+---
 
-**Supabase (Every 5 days):**
-> ✅ **Supabase Keep-Alive:** Ping successful! Your DB is active.
+## 🚀 Setup
 
-## 🤖 Interactive Telegram commands (Render)
+### 1. Fork this repo
 
-The interactive bot is a separate Render Web Service; it does not replace or modify the three GitHub Actions workflows above.
+### 2. Add GitHub Secrets
+Go to Repo → Settings → Secrets → Actions:
 
-### Commands
-- `/start` -- start the bot
-- `/leetcode` -- fetch today's LeetCode challenge
-- `/epic` -- fetch currently free Epic Games and the claim link
-- `/supabase` -- ping both Supabase REST endpoints
-- `/help` -- show the command list
-- `/all` -- execute all commands
-### Render environment variables
-Set these in the Render service's **Environment** page:
-- `BOT_TOKEN` -- token from @BotFather (do not commit it)
-- `SUPABASE_URL_1`, `SUPABASE_ANON_KEY_1`
-- `SUPABASE_URL_2`, `SUPABASE_ANON_KEY_2`
-- `WEBHOOK_PATH` -- a private random URL path segment
-- `WEBHOOK_SECRET` -- a Telegram webhook secret (letters, numbers, underscore, hyphen; 1–256 chars)
+```
+TELEGRAM_BOT_TOKEN    # From @BotFather
+TELEGRAM_CHAT_ID      # Your chat ID
+SUPABASE_URL_1        # Supabase project URL
+SUPABASE_ANON_KEY_1   # Supabase anon key
+```
 
-Render provides `RENDER_EXTERNAL_URL` and `PORT` automatically. Build command: `pip install -r requirements.txt`. Start command: `python bot.py`.
+### 3. Enable Actions
+Go to Actions tab → Enable workflows → They run automatically on schedule.
 
-The three existing scheduled workflows remain in GitHub Actions and continue to use GitHub repository secrets. Render environment variables are separate and must be configured independently.
+### 4. (Optional) Deploy interactive bot to Render
+```bash
+pip install -r requirements.txt
+python bot.py
+```
+
+---
+
+## 🌟 Why This Approach?
+
+- ✅ **Zero cost** — GitHub Actions free tier is more than enough
+- ✅ **Zero maintenance** — no server to manage
+- ✅ **Extensible** — add any new workflow in minutes
+- ✅ **Reliable** — GitHub's infrastructure handles uptime
+
+---
+
+## 📄 License
+
+MIT © [Kanagasivesh](https://github.com/kanagasivesh)
